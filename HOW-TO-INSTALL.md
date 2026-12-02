@@ -28,6 +28,17 @@ Gives you a permanent URL, proper storage, and offline support.
 6. Launch it from the Home Screen icon. It now runs full screen and works with
    no internet.
 
+**A blurred top row on iPadOS 26.** iPadOS 26 lays a soft blur over the top of
+every Home Screen web app, reaching below the status bar, unless the app's top
+bar is pinned in place. From 2026-12-02a the Nous top bar is pinned, and the
+row should be sharp again. If it is still blurred after the update has loaded
+(force-quit it and open it again first), iPadOS may be holding on to settings
+from the day it was installed, and the cure is to delete the Home Screen icon
+and add it again. **Before you do that, make sure your work is safe:** a Home
+Screen app keeps its own storage, and deleting the icon deletes it. Sync first
+(the dot beside ⋯ is green when everything is up), or use ⋯ → Save a copy as a
+file — then reinstall, and sync or open the copy to bring it back.
+
 The free tier is fine for this and the site stays up. Anyone with the URL can
 reach it, so don't treat it as private. If you want it private, make a free
 Netlify account and the same drop page will let you password-protect it.
@@ -553,10 +564,15 @@ Ink is anchored the way it is on the page. There, a stroke belongs to a word and
 keeps its points relative to it, which is what lets you re-split the lines
 without the ink sliding off — and every stroke belongs to one, the nearest,
 however far out in the margin you draw it. That is what keeps a box drawn
-beside 12:1–10 on 12:1–10. (Until 2026-11-27a ink drawn far from the words
-belonged to nothing and turned up on every passage of the book. Any still
-doing that settles on its own passage the first time you pick it up and move
-it, even a nudge, while that passage is on screen.) Here, **a card is the word**: a stroke drawn near
+beside 12:1–10 on 12:1–10. When the page is showing the verses either side
+of the passage, faded, new ink belongs to the passage's own words, not to
+theirs. (Until 2026-11-27a ink drawn far from the words belonged to nothing
+and turned up on every passage of the book. From 2026-12-02a that old ink finds
+its own passage by itself: it is shown only on the passage you were working on
+when you drew it — told by the other ink of that sitting — and settles there
+for good the first time that passage is open. Ink drawn in a sitting with
+nothing else to go by stays as it was; nudge it once on the passage it belongs
+to and it settles there.) Here, **a card is the word**: a stroke drawn near
 one belongs to it and moves when you move it. Ink drawn well away from
 everything is anchored to nothing and stays where you put it.
 
@@ -617,6 +633,19 @@ back.
 One row of colours, not two. Whether a colour goes down at full strength or
 softened is the nib's business: pick the **Highlighter** from the Pen menu, or
 select some words and tap a colour. The swatches preview which you will get.
+
+**Forty colours, round the rainbow.** Each family — reds, oranges, yellows,
+greens, blues and so on — fills two rows of the rail, lightest first, with the
+browns and neutrals at the foot and any colours you mixed yourself after them.
+(There were twenty until 2026-12-02a. Section breaks keep the colours they
+had, including any coloured with a mix of your own.)
+
+**Which colours are taken.** A swatch with a **box** round it is already used
+somewhere in the passage on screen; a **dotted box**, only elsewhere in the
+book. Everything counts — highlights, underlines and boxes on words, coloured
+letters, ink of every kind, arrows, section breaks, a word lit wherever it
+occurs — so a new kind of thing can be given a colour that does not already
+mean something else. The key is under the swatches.
 
 **Who the colour is for.** With words selected, a colour paints them. The
 moment you reach for a different instrument — Line, Box, Pen, a symbol — a

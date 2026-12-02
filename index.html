@@ -30,7 +30,18 @@
 
   /* ---------- header ---------- */
   header{flex:0 0 auto;background:var(--paper);border-bottom:1px solid var(--rule);
-    box-shadow:0 1px 0 rgba(0,0,0,.02),0 2px 8px rgba(0,0,0,.035);z-index:50;}
+    box-shadow:0 1px 0 rgba(0,0,0,.02),0 2px 8px rgba(0,0,0,.035);z-index:50;
+    /* Pinned to the top, and that is the whole point of it. Since iPadOS 26 a
+       Home Screen web app gets a soft "scroll edge" blur laid over the top of
+       the screen, reaching some 40 points below the status bar — right across
+       this row. WebKit leaves it off, and gives the status bar this bar's
+       colour instead, only when the top edge is covered by a FIXED or STICKY
+       box: full width, opaque, no backdrop-filter. As an ordinary block the
+       header was none of those things, so it was blurred. Nothing scrolls it —
+       the page scrolls in its own box below — so sticky changes no layout.
+       The inset is 0 with the default status bar; it is here so that a window
+       or a later iPadOS that draws the page under the bar still clears it. */
+    position:sticky;top:0;padding-top:env(safe-area-inset-top, 0px);}
   /* The header must never push controls off the right edge: it wraps to a
      second row, the passage menu is allowed to shrink, and the right-hand
      group is pinned and never shrinks. */
@@ -431,16 +442,25 @@
     -webkit-overflow-scrolling:touch;}
   #palette .plbl{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;
     color:var(--muted);font-weight:700;margin-bottom:1px;}
-  #palette .grid{display:grid;grid-template-columns:repeat(2,22px);gap:6px;}
-  #palette .sw{width:22px;height:22px;border-radius:6px;cursor:pointer;
+  #palette .grid{display:grid;grid-template-columns:repeat(2,20px);gap:5px 6px;}
+  #palette .sw{width:20px;height:20px;border-radius:5px;cursor:pointer;
     border:1px solid rgba(0,0,0,.16);position:relative;}
   #palette .sw.on{box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--ink);}
+  /* already in use: a box in this passage, a dotted one elsewhere in the book */
+  #palette .sw.usedP{outline:1.5px solid #7a7466;outline-offset:1.5px;}
+  #palette .sw.usedB{outline:1.5px dotted #9a9384;outline-offset:1.5px;}
+  #palette .pused{font-size:8px;color:var(--muted);display:flex;flex-direction:column;
+    align-items:flex-start;gap:3px;margin-top:2px;line-height:1;}
+  #palette .pused > span{display:flex;align-items:center;gap:5px;}
+  #palette .pused .k{width:7px;height:7px;border-radius:2px;display:inline-block;}
+  #palette .pused .kP{outline:1.5px solid #7a7466;}
+  #palette .pused .kB{outline:1.5px dotted #9a9384;}
   #palette .now{width:46px;height:30px;border-radius:8px;border:1px solid rgba(0,0,0,.16);
     margin-top:2px;}
   #palette .nowname{font-size:8.5px;color:var(--muted);text-align:center;line-height:1.25;
     max-width:58px;}
   #palette hr{width:38px;border:0;border-top:1px solid var(--rule2);margin:4px 0 2px;}
-  @media (max-width:640px){ #palette{width:44px;} #palette .grid{grid-template-columns:22px;} }
+  @media (max-width:640px){ #palette{width:44px;} #palette .grid{grid-template-columns:20px;} }
 
   /* ---------- the marks ----------
      The mirror of the palette: what to lay on a word, always in view rather
@@ -1967,12 +1987,54 @@ const COLORS = [
   {n:"Navy",    hue:"#1d4bc4", tint:"#b6cbf7"},
   // white: for writing over a dark highlight, and for lifting a word off the page
   {n:"White",   hue:"#ffffff", tint:"#ffffff"},
-  {n:"Grey",    hue:"#8b8578", tint:"#dcd8cf"}
+  {n:"Grey",    hue:"#8b8578", tint:"#dcd8cf"},
+  /* 2026-12: twenty more, so every family has a light and a dark. They go
+     AFTER the first twenty, which keep their places; the palette shows them
+     all in rainbow order (PALETTEORDER), not in this order. */
+  {n:"Rose",      hue:"#ff4d73", tint:"#ffc0cd"},
+  {n:"Maroon",    hue:"#8c1426", tint:"#efb9c1"},
+  {n:"Peach",     hue:"#ff9a5c", tint:"#ffd9c0"},
+  {n:"Coral",     hue:"#ff5f45", tint:"#ffc5b9"},
+  {n:"Rust",      hue:"#b4480f", tint:"#f3c8a8"},
+  {n:"Gold",      hue:"#c79500", tint:"#f6df8e"},
+  {n:"Mint",      hue:"#2fd796", tint:"#bdf5de"},
+  {n:"Sage",      hue:"#6f9a6a", tint:"#d3e6cf"},
+  {n:"Forest",    hue:"#16762f", tint:"#b2e0bd"},
+  {n:"Sky",       hue:"#4fc3ff", tint:"#c6ebff"},
+  {n:"Pine",      hue:"#007467", tint:"#a7e2d9"},
+  {n:"Steel",     hue:"#4a7fae", tint:"#c4d8ea"},
+  {n:"Lavender",  hue:"#9c84ff", tint:"#ded5ff"},
+  {n:"Mauve",     hue:"#9a6390", tint:"#ead3e5"},
+  {n:"Plum",      hue:"#6b1f69", tint:"#e2bde0"},
+  {n:"Pink",      hue:"#ff78c4", tint:"#ffd0ea"},
+  {n:"Tan",       hue:"#c0955f", tint:"#f0dcc3"},
+  {n:"Chocolate", hue:"#5a3218", tint:"#e2c8b4"},
+  {n:"Silver",    hue:"#b5b3ad", tint:"#ebeae6"},
+  {n:"Charcoal",  hue:"#3a3e44", tint:"#cdd0d4"}
 ];
 /* Everything after this is a colour you mixed yourself. Sections remember a
    colour by its place in this list, so the ones above never move and yours are
    only ever added to the end. */
 const BASECOLOURS = COLORS.length;
+/* Where the mixes started before the twenty were added. A section saved by an
+   earlier build that used a mix is numbered from here; see secColour. */
+const OLDBASE = 20;
+
+/* The order the palette shows them in: round the rainbow, a family of four to
+   two rows, lightest first, the neutrals last. Names, so the list above can
+   keep its order and nothing that remembers a colour by place has to move. */
+const PALETTEORDER = [
+  "Rose","Red","Crimson","Maroon",
+  "Peach","Coral","Orange","Rust",
+  "Yellow","Amber","Gold","Lime",
+  "Mint","Green","Sage","Forest",
+  "Sky","Cyan","Teal","Pine",
+  "Steel","Blue","Navy","Indigo",
+  "Lavender","Violet","Mauve","Plum",
+  "Pink","Magenta",
+  "Tan","Olive","Brown","Chocolate",
+  "White","Silver","Grey","Slate","Charcoal","Ink"
+];
 
 
 const LEXNAME = { BDAG:"BDAG lookup", CBDAG:"Concise BDAG", BrillDAG:"Brill lookup",
@@ -3169,6 +3231,8 @@ function layout(){
     applyZoom();
   }
   if(typeof paintScrollBar === "function") paintScrollBar();
+  settleFloating();
+  paintUsedSoon();
 }
 
 /* ---- your own English, in the margin ----
@@ -3546,7 +3610,10 @@ function resizeCanvas(){
 // a stroke's points are stored relative to its anchor word's render origin
 function strokePoints(s){
   const w = s.anchor == null ? null : wordOf(s.anchor);
-  if(!w) return s.anchor == null ? s.pts : [];   // anchored outside this window
+  if(!w){
+    if(s.anchor != null) return [];             // anchored outside this window
+    return floatAway(s) ? [] : s.pts;           // old floating ink: only on its own passage
+  }
   const ox = px(w), oy = py(w);
   return s.pts.map(p=>({x:p.x+ox, y:p.y+oy, p:p.p}));
 }
@@ -4507,7 +4574,76 @@ function nearestWord(x,y,maxd){
    11:1-15, on 13, and on every other passage of 2 Corinthians you opened,
    over whatever words happened to be there. Belonging to the nearest word,
    it goes where that word goes and is seen only with it. */
-function anchorWord(x, y){ return nearestWord(x, y, Infinity); }
+function anchorWord(x, y){
+  /* A word of the passage, if there is one: when the page has been widened to
+     read around it, the faded verses either side belong to the passages next
+     door, and ink filed under one of them shows up there instead of here. */
+  let best = null, bd = Infinity;
+  S.words.forEach(w =>{
+    if(!inFocus(w.verse)) return;
+    const d = Math.hypot(x - cx(w), y - cy(w));
+    if(d < bd){ bd = d; best = w.id; }
+  });
+  return best !== null ? best : nearestWord(x, y, Infinity);
+}
+
+/* ---- ink an earlier build left belonging to nothing ----
+
+   Until 2026-11-27a ink drawn well away from the words was filed under no word
+   at all, in plain page coordinates, and so was drawn on every passage of the
+   book. New ink no longer does that, but what was drawn before is still there,
+   and moving each piece to settle it was too much to ask — most of it was
+   never going to be moved.
+
+   It can be placed after all. Every stroke's id carries the moment it was
+   drawn, and ink drawn in the same sitting nearly always includes strokes that
+   DO belong to a word — whose verse says which passage was open. So a stroke
+   that belongs to nothing is shown only where its nearest neighbour in time
+   belongs, and the first time that passage is on screen it is filed under the
+   nearest word there for good. Ink with no neighbour within a few hours, or
+   with an id too old to carry a time, is left as it was. */
+function sidTime(sid){
+  const m = /\.([0-9a-z]+)\.\d+$/.exec(String(sid || ""));
+  const t = m ? parseInt(m[1], 36) : NaN;
+  return t > 1.5e12 && t < 4e12 ? t : NaN;   // a real date, not a stray number
+}
+
+const FLOATHOME = new Map();                 // sid -> verse, or "" for unknown
+const FLOATNEAR = 3 * 3600e3;
+function floatHome(st){
+  if(FLOATHOME.has(st.sid)) return FLOATHOME.get(st.sid);
+  const t = sidTime(st.sid);
+  let home = "", bd = FLOATNEAR;
+  if(isFinite(t)) for(const o of S.strokes){
+    if(o === st || o.anchor == null) continue;
+    const d = Math.abs(sidTime(o.sid) - t);
+    if(d < bd){ bd = d; home = String(o.anchor).split("#")[0]; }
+  }
+  FLOATHOME.set(st.sid, home);
+  return home;
+}
+
+/* Is this stroke, belonging to nothing, someone else's? */
+function floatAway(st){
+  const home = floatHome(st);
+  return !!home && !inRange(home, String(S.chapter || "all"));
+}
+
+/* After a layout: settle every floating stroke whose passage this is. */
+function settleFloating(){
+  FLOATHOME.clear();
+  if(!S.words.length || !WORKKEY.test(S.key || "")) return 0;
+  let n = 0;
+  for(const st of S.strokes){
+    if(st.anchor != null || !st.pts || !st.pts.length) continue;
+    const home = floatHome(st);
+    if(!home || !inRange(home, String(S.chapter || "all"))) continue;
+    if(pinStroke(st)) n++;
+  }
+  FLOATHOME.clear();
+  if(n) saveSoon();
+  return n;
+}
 
 /* Ink drawn by earlier builds may still belong to nothing. The first time
    one is picked up and moved it is given the nearest word, here, on the
@@ -6728,11 +6864,16 @@ function paintPalette(){
      which it will be.
 
      data-i stays the true position in the list, so hiding one moves nothing. */
-  const row = ()=> COLORS.map((c, i)=>
-    hidden[c.n] ? "" :
-    '<div class="sw' + (i === S.ci ? " on" : "") +
-    '" data-i="' + i + '" title="' + c.n + '"' +
-    ' style="background:' + swatchColor(c) + '"></div>').join("");
+  const order = PALETTEORDER.map(n => COLORS.findIndex(c => c.n === n && !c.mine))
+                            .filter(i => i >= 0)
+                            .concat(COLORS.map((c, i) => i).slice(BASECOLOURS));
+  const row = ()=> order.map(i =>{
+    const c = COLORS[i];
+    return hidden[c.n] ? "" :
+      '<div class="sw' + (i === S.ci ? " on" : "") +
+      '" data-i="' + i + '" title="' + c.n + '"' +
+      ' style="background:' + swatchColor(c) + '"></div>';
+  }).join("");
 
   /* What a colour does to the words you have selected: fill the paper behind
      them, or colour the letters themselves. */
@@ -6748,6 +6889,8 @@ function paintPalette(){
     '<div class="plbl">' + (tintMode() ? "Colour, softened" : "Colour") + '</div>' +
     '<div class="grid">' + row() +
       '<div class="sw mix" data-mix="1" title="Mix a colour of your own">+</div></div>' +
+    '<div class="pused" title="A box: used in this passage. Dotted: used elsewhere in the book.">' +
+      '<span><span class="k kP"></span>passage</span><span><span class="k kB"></span>book</span></div>' +
     '<hr><div class="now" style="background:' + swatchColor(cur) + '"></div>' +
     '<div class="nowname">' + cur.n + '</div>' +
     (Object.keys(hidden).length
@@ -6782,6 +6925,7 @@ function paintPalette(){
       el.addEventListener(t, ()=>{ clearTimeout(SWHOLD.timer); from = null; }));
     el.addEventListener("contextmenu", e=>{ e.preventDefault(); offerRemoveColour(i); });
   });
+  paintUsed();
 }
 
 
@@ -6920,6 +7064,74 @@ function rebuildSwatches(){
   COLORS.length = BASECOLOURS;
   (S.swatches || []).forEach(sw => COLORS.push(mixColour(sw)));
   if(S.ci >= COLORS.length) S.ci = 12;
+}
+
+/* ---- which colours are already in use ----
+   Each swatch says whether its colour is already on this passage (a box
+   round it) or only elsewhere in the book (a dotted one), so that a new kind
+   of thing can be given a colour that does not already mean something else.
+
+   Everything that carries a colour counts: a highlight, an underline or a box
+   on a word, the letters coloured, ink of every kind, an arrow, a section
+   break, every-occurrence highlighting of a word. A colour is matched by its
+   full strength or its tint, so a highlighter stroke counts for its colour. */
+function usedColours(){
+  const at = new Map();
+  COLORS.forEach((c, i)=>{
+    [c.hue, c.tint].forEach(h =>{ const k = String(h || "").toLowerCase(); if(k && !at.has(k)) at.set(k, i); });
+  });
+  const here = new Set(), book = new Set();
+  const vOf = uid => uid == null ? "" : String(uid).split("#")[0];
+  const add = (hex, verse)=>{
+    const i = at.get(String(hex || "").toLowerCase());
+    if(i === undefined) return;
+    book.add(i);
+    if(verse && inFocus(verse)) here.add(i);
+  };
+  const isHex = v => typeof v === "string" && /^#[0-9a-f]{3,8}$/i.test(v);
+  Object.keys(S.hits || {}).forEach(u => add(S.hits[u], vOf(u)));
+  Object.keys(S.marks || {}).forEach(u =>{
+    const m = S.marks[u] || {};
+    Object.keys(m).forEach(k =>{ if(isHex(m[k])) add(m[k], vOf(u)); });
+  });
+  (S.strokes || []).forEach(st => add(st.color, st.anchor != null ? vOf(st.anchor) : floatHome(st)));
+  (S.conns || []).forEach(c =>{ add(c.color, vOf(c.a)); add(c.color, vOf(c.b)); });
+  (S.sections || []).forEach(s => add((COLORS[s.ci] || {}).hue, vOf(s.beforeWord)));
+  const lem = S.lemHi || {};
+  Object.keys(lem).forEach(l => add(lem[l], ""));
+  (S.words || []).forEach(w =>{ if(lem[w.lemma]) add(lem[w.lemma], w.verse); });
+  return { here, book };
+}
+
+/* Put the boxes on the swatches that are showing. Cheap enough to do after
+   every change; done on the existing swatches, so the rail is not rebuilt. */
+function paintUsed(){
+  if(typeof paletteEl === "undefined" || !paletteEl) return;
+  const { here, book } = usedColours();
+  paletteEl.querySelectorAll(".sw[data-i]").forEach(el =>{
+    const i = parseInt(el.dataset.i, 10);
+    el.classList.toggle("usedP", here.has(i));
+    el.classList.toggle("usedB", !here.has(i) && book.has(i));
+  });
+}
+let usedTimer = null;
+function paintUsedSoon(){ clearTimeout(usedTimer); usedTimer = setTimeout(paintUsed, 120); }
+
+/* The palette place of a stored section's colour. */
+function secColour(s){
+  const ci = s.ci || 0;
+  if(s.hx){
+    if(COLORS[ci] && COLORS[ci].hue === s.hx) return ci;
+    const i = COLORS.findIndex(c => c.hue === s.hx);
+    return i >= 0 ? i : (COLORS[ci] ? ci : 12);
+  }
+  /* Saved before the palette grew: a mix was numbered from 20, and is now
+     numbered from BASECOLOURS. The first twenty never moved. */
+  if(ci >= OLDBASE){
+    const now = ci - OLDBASE + BASECOLOURS;
+    return COLORS[now] ? now : 12;
+  }
+  return ci;
 }
 
 function colourNamed(n){
@@ -11275,7 +11487,12 @@ function docSnapshot(){
       p:s.pts.map(q => [r1(q.x), r1(q.y), Math.round((q.p == null ? .5 : q.p) * 100) / 100])
     })),
     conns:   S.conns.map(c => [c.a, c.b, c.color || CONNINK]),
-    sections:S.sections.map(s => ({ w:s.beforeWord, t:s.title, ci:s.ci, l:s.lvl || 1 })),
+    /* hx: the colour itself. ci alone is a place in the palette, and places
+       after the first twenty moved when twenty more were added. A section
+       with hx is found by its colour; one without was saved before, when
+       mixes were numbered from 20. */
+    sections:S.sections.map(s => ({ w:s.beforeWord, t:s.title, ci:s.ci, l:s.lvl || 1,
+                                    hx:(COLORS[s.ci] || COLORS[12]).hue })),
     summaries: Object.assign({}, S.summaries),
     /* The Builder travels with the book, so it syncs, merges, undoes and goes
        in the bin exactly as the ink does — nothing here needed its own
@@ -11344,7 +11561,7 @@ function applyDoc(d, p){
   S.strokes.forEach(st => { if(st.mode === "curve") st.mode = "line"; });
   S.conns = ((d && d.conns) || []).map(([a,b,c]) => ({ a, b, color:c || CONNINK }));
   S.sections = ((d && d.sections) || [])
-    .map((s,i) => ({ id:i+1, beforeWord:s.w, title:s.t || "", ci:s.ci || 0, lvl:s.l || 1 }));
+    .map((s,i) => ({ id:i+1, beforeWord:s.w, title:s.t || "", ci:secColour(s), lvl:s.l || 1 }));
   S.secSeq = S.sections.length;
   S.lemHi = Object.assign({}, (d && d.lem) || {});
   S.notes = Object.assign({}, (d && d.notes) || {});
@@ -11432,7 +11649,7 @@ function prefsSnapshot(){
        parse as "everything", and the app reopened on the whole book rather
        than the passage you left it on. */
     key:S.key, chapter:S.focus || S.chapter, win:S.chapter,
-    ci:S.ci, ls:S.lineStyle, nib:S.nib, mk:S.markMode,
+    ci:S.ci, cv:2, ls:S.lineStyle, nib:S.nib, mk:S.markMode,
     tool:S.tool,
     finger:S.fingerMode, sawPen:S.sawPen, tidy:!!S.tidy, view:S.view,
     wordEdit:!!S.wordEdit,
@@ -11462,7 +11679,10 @@ function applyPrefs(p){
     document.getElementById("mHLex").value = p.mods[4] || "HALOT";
   }
   if(p.abbr) document.getElementById("mgAbbr").value = p.abbr;
-  S.ci = (p.ci >= 0 && p.ci < COLORS.length) ? p.ci : 12;
+  /* cv:2 marks settings saved since the palette grew; before it, a chosen
+     mix was numbered from 20. */
+  const ci0 = (p.cv !== 2 && p.ci >= OLDBASE) ? p.ci - OLDBASE + BASECOLOURS : p.ci;
+  S.ci = (ci0 >= 0 && ci0 < COLORS.length) ? ci0 : 12;
   S.lineStyle = (LINESTYLE[p.ls] || p.ls === "thick") ? p.ls : "regular";
   S.nib = NIBS[p.nib] ? p.nib : "fineliner";
   if(p.mk) S.markMode = p.mk;
@@ -11598,6 +11818,7 @@ function saveSoon(){
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 600);
   syncSoon(S.key);
+  paintUsedSoon();
 }
 
 function saveNow(){
@@ -14443,7 +14664,7 @@ document.getElementById("forget").onclick = ()=>{
 
 /* Build stamp — shown next to the name so it is always obvious which version
    is actually running, rather than inferring it from which features appear. */
-const BUILD = "2026-11-27b";
+const BUILD = "2026-12-02a";
 document.getElementById("buildTag").textContent = BUILD;
 
 /* Offline support. Only active when served over http(s); opening the file

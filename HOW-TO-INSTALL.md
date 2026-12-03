@@ -527,6 +527,14 @@ you had scrolled, which mostly meant opening partway down a passage; it no
 longer does. Switching to Accordance and back without the app being closed
 still leaves the page where it was.
 
+**The Greek is always primary.** The box lists the Greek's (or the Hebrew's)
+chapters and verses, and it always opens the Greek, whichever language you were
+reading. The English follows it — beside it when side by side, or on the
+English tab — showing as much of the same passage as has been pasted. (Until
+2026-12-03d it kept you in English if you had been reading English; since a
+pasted English is one chapter, a passage running on into the next chapter,
+such as 2 Corinthians 12:14–13:13, opened the English and stopped at 12:21.)
+
 **One box, and one way in.** Tap it and choose, left to right: the book, the
 chapter, the verse it starts at, and the verse it ends at. Leave the end alone
 and you get the whole chapter; tap one verse and nothing else and you get that

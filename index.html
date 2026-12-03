@@ -8124,18 +8124,17 @@ function goPaint(){
 /* Enough chosen to do something with. */
 function goReady(){ return !!(GO.key && GO.ch); }
 
-/* What is on the other side of Go: the book this will open. */
-/* The passage box chooses the PASSAGE; the tabs choose the language. So
-   going somewhere keeps the language you were reading in where it can: if you
-   were in English and there is an English for where you are going, that is
-   where you land, and otherwise the original, with the English tab there to
-   paste it. It never opens a paste sheet you did not ask for. */
+/* What is on the other side of Go: the book this will open.
+
+   Always the original. The passage box chooses the PASSAGE, and the passage
+   is the Greek's (or the Hebrew's): its chapters and verses are what the box
+   lists. It used to keep you in English if you had been reading English —
+   but a pasted English is one chapter, so choosing 2 Corinthians 12:14–13:13
+   while reading the English of chapter 12 opened that chapter and stopped at
+   12:21, the passage you asked for nowhere to be seen. Now it opens the
+   Greek; the English follows it, showing as much of the same passage as has
+   been pasted — beside it, side by side, or a tap away on the English tab. */
 function goTarget(){
-  const p = PASSAGES[S.key];
-  if(p && p.english){
-    const en = engFor(GO.key, GO.ch);
-    if(en) return en.key;
-  }
   return GO.key;
 }
 
@@ -14797,6 +14796,14 @@ function wideSig(){
 let wideTimer = null;
 function wideNoticed(){
   if(!WIDE.on || WIDE.busy) return;
+  /* Opened some other way than by tapping a pane — the passage box, a link,
+     a search — the page may now hold the other language from the pane it is
+     sitting in. Put it where it belongs before anything else. */
+  const sc = document.getElementById("scroll");
+  if(sc && sc.parentNode !== WIDE.panes[ctxNow()]){
+    WIDE.undo = {};
+    widePlaceLive();
+  }
   clearTimeout(wideTimer);
   wideTimer = setTimeout(()=>{
     if(!WIDE.on || WIDE.busy) return;
@@ -15241,7 +15248,7 @@ document.getElementById("forget").onclick = ()=>{
 
 /* Build stamp — shown next to the name so it is always obvious which version
    is actually running, rather than inferring it from which features appear. */
-const BUILD = "2026-12-03c";
+const BUILD = "2026-12-03d";
 document.getElementById("buildTag").textContent = BUILD;
 
 /* Offline support. Only active when served over http(s); opening the file

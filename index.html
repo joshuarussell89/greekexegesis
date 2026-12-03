@@ -438,6 +438,33 @@
 
   #scroll{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:20px;}
 
+  /* ---- side by side ----
+     On a wide screen the Greek, the English and the Sermon Builder sit in a row
+     and you slide across between them. Only one of the two passages is open at
+     a time underneath — the one you last touched — and the other is shown as it
+     was left, in a picture that turns into the real thing when you tap it. */
+  #wideTrack{display:none;}
+  #body.wide #wideTrack{display:flex;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;
+    scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;}
+  .wpane{flex:0 0 auto;position:relative;display:flex;min-width:0;height:100%;
+    scroll-snap-align:start;border-right:1px solid var(--rule);background:var(--bg);}
+  .wpane.ex{width:var(--exW,1190px);max-width:100%;}
+  .wpane.sb{width:var(--sbW,1240px);max-width:100%;}
+  .wpane > #scroll{flex:1 1 auto;min-width:0;}
+  .wpane > #builder.on{display:flex;flex:1 1 auto;min-width:0;}
+  .wfrozen{position:absolute;inset:0;overflow:hidden;background:var(--bg);display:none;
+    cursor:pointer;}
+  .wpane:not(.live) > .wfrozen{display:block;}
+  .wpane:not(.live) > #builder{display:none !important;}
+  .wtag{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:30;white-space:nowrap;font:600 11px/1 Inter,sans-serif;
+    letter-spacing:.04em;color:var(--muted);background:var(--paper);border:1px solid var(--rule);
+    border-radius:999px;padding:6px 11px;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+  .wpane.live > .wtag{display:none;}
+  .wnone{display:flex;align-items:center;justify-content:center;height:100%;padding:40px;
+    text-align:center;color:var(--muted);font-size:14px;line-height:1.5;}
+  .wnone b{color:var(--ink);}
+  #body.wide #vscroll{display:none !important;}
+
   /* ---------- the palette ----------
      A rail beside the page rather than a puck on top of it, so nothing you are
      working on is ever underneath a colour. */
@@ -1732,6 +1759,16 @@
     same chapter and verse. This is only for putting right what you pasted.</div>
   <div class="foot" id="installProg2"></div>
   <hr>
+  <h4>Screen</h4>
+  <div class="fld"><label for="wideMode">Layout</label>
+    <select id="wideMode">
+      <option value="off" selected>One at a time — the tabs switch between them</option>
+      <option value="on">Side by side — Greek, English and the Sermon Builder in a row</option>
+    </select></div>
+  <div class="foot">For a wide screen. The three sit in a row and you slide across between
+    them; the tabs take you to each. The one you touch is the one you are working in —
+    the other passage is shown just as you left it, and a tap makes it live.</div>
+  <hr>
   <h4>Drawing</h4>
   <div class="fld"><label for="fingerMode">Your finger</label>
     <select id="fingerMode">
@@ -2945,7 +2982,9 @@ function build(key){
     return;
   }
   document.getElementById("empty").classList.remove("show");
-  return buildPassage(key);
+  const built = buildPassage(key);
+  if(typeof wideNoticed === "function") wideNoticed();
+  return built;
 }
 
 function buildPassage(key){
@@ -3238,7 +3277,7 @@ function layout(){
   /* The Builder reads the section breaks and the translations off this same
      layout, so it is repainted whenever they move. Only when it is the tab you
      are looking at: there is no sense rebuilding a board nobody can see. */
-  if(S.view === "builder" && typeof paintBuilder === "function") paintBuilder();
+  if((S.view === "builder" || wideBuilderLive()) && typeof paintBuilder === "function") paintBuilder();
 
   const need = Math.max(y, S._trBottom || 0) + 120;
   if(parseFloat(board.style.height) !== need){
@@ -11411,7 +11450,7 @@ function wipe(scope){
 
   S.undo = []; S.redo = [];          // there is a bin now; an undo stack would lie
   rebuildLines(); layout(); syncJoin(); closePops(); saveNow();
-  if(typeof paintBuilder === "function" && S.view === "builder") paintBuilder();
+  if(typeof paintBuilder === "function" && (S.view === "builder" || wideBuilderLive())) paintBuilder();
   note("Removed", what + " — kept for " + BINDAYS + " days");
   paintBin();
 }
@@ -11749,7 +11788,7 @@ function prefsSnapshot(){
     key:S.key, chapter:S.focus || S.chapter, win:S.chapter,
     ci:S.ci, cv:2, ls:S.lineStyle, nib:S.nib, mk:S.markMode,
     tool:S.tool,
-    finger:S.fingerMode, sawPen:S.sawPen, tidy:!!S.tidy, view:S.view,
+    finger:S.fingerMode, sawPen:S.sawPen, tidy:!!S.tidy, view:S.view, wide:!!S.wide,
     wordEdit:!!S.wordEdit,
     mods:[document.getElementById("mText").value, document.getElementById("mLex").value,
           document.getElementById("mEng").value,  document.getElementById("mHeb").value,
@@ -11801,6 +11840,9 @@ function applyPrefs(p){
   if(fm) fm.value = S.fingerMode;
   const ti = document.getElementById("tidyInk");
   if(ti) ti.value = S.tidy ? "on" : "off";
+  S.wide = !!p.wide;                  // switched on after the first page is built
+  const wm = document.getElementById("wideMode");
+  if(wm) wm.value = S.wide ? "on" : "off";
   document.querySelectorAll("[data-tool]").forEach(x =>
     x.classList.toggle("on", x.dataset.tool === S.tool));
   /* Only a real range is taken. Settings saved by earlier builds carry the
@@ -14481,6 +14523,7 @@ function paintBuilder(){
 
 /* ---- the two tabs ---- */
 function setView(v){
+  if(WIDE.on){ wideGo(v === "builder" ? "sb" : ctxNow()); return; }
   S.view = (v === "builder") ? "builder" : "exegesis";
   const b = document.getElementById("builder");
   const sc = document.getElementById("scroll");
@@ -14498,6 +14541,9 @@ function setView(v){
    already settled, exactly as the passage box does — one way in, wherever you
    came from. */
 function showLang(want){
+  if(WIDE.on && (want === "eng" ? twinOrSelf("eng") : twinOrSelf("orig"))){
+    wideGo(want === "eng" ? "eng" : "orig"); return;
+  }
   setView("exegesis");
   const p = PASSAGES[S.key] || {};
   const eng = !!p.english;
@@ -14512,6 +14558,348 @@ function showLang(want){
     return;
   }
   note("Not installed", "the original of this passage is not on this device");
+}
+
+/* ============================================================
+   SIDE BY SIDE
+   ============================================================
+   The Greek, the English and the Sermon Builder in a row, for a wide screen.
+
+   Nous holds ONE passage at a time: everything that saves, syncs, undoes and
+   draws works on that one. Two live pages would mean rebuilding all of it, and
+   every one of those is somewhere a week's work can be lost. So there are two
+   working sets — the original with its Sermon Builder (the sermon is preached
+   from the Greek), and the English on its own — and the set you last touched
+   is the live one. The other is shown just as you left it: a picture of the
+   real page, scrollable, that becomes the real page when you tap it. You only
+   ever work in one place at a time, and the switch is the same one the tabs
+   have always made.
+
+   The picture is a copy of the page's own elements in a shadow root, so its
+   ids cannot be mistaken for the live page's, with its canvases turned into
+   images and its text boxes made read-only. Taking it means opening the other
+   passage for a moment and coming back, which the undo history survives. */
+var WIDE = { on:false, track:null, panes:{}, top:{}, busy:false, sig:"", undo:{} };
+
+function ctxNow(){ return (PASSAGES[S.key] || {}).english ? "eng" : "orig"; }
+/* Is there a passage for this side? Either the one open, or its twin. */
+function twinOrSelf(side){ return ctxNow() === side || !!twinOf(S.key); }
+function wideBuilderLive(){ return WIDE.on && ctxNow() === "orig"; }
+
+function wideBuildTrack(){
+  const body = document.getElementById("body");
+  const tr = document.createElement("div");
+  tr.id = "wideTrack";
+  [["orig","ex"],["eng","ex"],["sb","sb"]].forEach(([n, kind])=>{
+    const p = document.createElement("div");
+    p.className = "wpane " + kind;
+    p.dataset.pane = n;
+    const tag = document.createElement("div");
+    tag.className = "wtag";
+    p.appendChild(tag);
+    const fz = document.createElement("div");
+    fz.className = "wfrozen";
+    p.appendChild(fz);
+    /* A tap on a picture makes it live. A tap, not a touch: a finger sliding
+       the picture up and down to read it should not open it. */
+    fz.addEventListener("click", e =>{ e.preventDefault(); e.stopPropagation(); wideActivate(n); });
+    /* Touching the live Builder or the live page says which you are in. */
+    p.addEventListener("pointerdown", ()=>{
+      if(!p.classList.contains("live")) return;
+      S.view = n === "sb" ? "builder" : "exegesis";
+      paintTwinBtn();
+    }, true);
+    tr.appendChild(p);
+    WIDE.panes[n] = p;
+  });
+  body.insertBefore(tr, document.getElementById("vscroll"));
+  WIDE.track = tr;
+}
+
+/* What each side is called on its tag. */
+function wideNames(){
+  const here = PASSAGES[S.key] || {};
+  const origKey = here.english ? (here.twin || "") : S.key;
+  const op = PASSAGES[origKey] || {};
+  return { orig:(op.lang === "he" ? "Hebrew" : "Greek"), eng:"English", sb:"Sermon Builder" };
+}
+
+function widePaintTags(){
+  const nm = wideNames();
+  Object.keys(WIDE.panes).forEach(n =>{
+    WIDE.panes[n].querySelector(".wtag").textContent = nm[n] + " \u00b7 tap to work here";
+  });
+}
+
+/* Widths: a page's pane is as wide as the page at the zoom it is drawn at. */
+function wideMeasure(){
+  if(!WIDE.on || !WIDE.track) return;
+  const pg = document.getElementById("page");
+  const w = pg ? Math.round(pg.getBoundingClientRect().width || pg.offsetWidth || 1120) : 1120;
+  WIDE.track.style.setProperty("--exW", (w + 70) + "px");
+}
+
+/* Put the live elements in the panes of the side that is open. */
+function widePlaceLive(){
+  const sc = document.getElementById("scroll"), bd = document.getElementById("builder");
+  const c = ctxNow(), oc = c === "orig" ? "eng" : "orig";
+  WIDE.panes[c].appendChild(sc);
+  sc.style.display = "";
+  WIDE.panes[c].classList.add("live");
+  WIDE.panes[oc].classList.remove("live");
+  WIDE.panes.sb.appendChild(bd);
+  bd.classList.add("on");
+  WIDE.panes.sb.classList.toggle("live", c === "orig");
+  if(c === "orig") paintBuilder();
+  widePaintTags();
+  wideMeasure();
+}
+
+/* A picture of a live element, into a pane. */
+function wideSnapshot(name, live){
+  const host = WIDE.panes[name].querySelector(".wfrozen");
+  if(!host.attachShadow && !host.shadowRoot){ host.textContent = ""; return; }
+  const root = host.shadowRoot || host.attachShadow({ mode:"open" });
+  root.innerHTML = "";
+  document.querySelectorAll("style").forEach(st => root.appendChild(st.cloneNode(true)));
+  const extra = document.createElement("style");
+  extra.textContent = ":host{display:block;height:100%;}" +
+    "#scroll,#builder{height:100%;box-sizing:border-box;}" +
+    "#builder{display:flex !important;}" +
+    "textarea,input,select,button{pointer-events:none;}";
+  root.appendChild(extra);
+  const clone = live.cloneNode(true);
+  /* What a canvas holds is not copied with it: draw it out as a picture. */
+  const lc = live.querySelectorAll("canvas"), cc = clone.querySelectorAll("canvas");
+  cc.forEach((c, i)=>{
+    const src = lc[i];
+    const img = document.createElement("img");
+    try{ img.src = src.toDataURL(); }catch(e){}
+    img.className = src.className;
+    img.style.cssText = src.style.cssText;
+    if(!src.style.width)  img.style.width  = (src.offsetWidth  || 0) + "px";
+    if(!src.style.height) img.style.height = (src.offsetHeight || 0) + "px";
+    img.style.pointerEvents = "none";
+    c.replaceWith(img);
+  });
+  /* Nor is what has been typed in a box since the page was drawn. */
+  const lt = live.querySelectorAll("textarea,input,select"), ct = clone.querySelectorAll("textarea,input,select");
+  ct.forEach((el, i)=>{
+    const s = lt[i];
+    if(!s) return;
+    if(el.tagName === "TEXTAREA") el.textContent = s.value;
+    el.value = s.value;
+    el.setAttribute("readonly", "");
+    el.tabIndex = -1;
+  });
+  clone.style.display = "";
+  root.appendChild(clone);
+  /* Scrolled to where the live one was. */
+  const tops = {};
+  [live].concat([...live.querySelectorAll("#bSpine,#bBoard,#bWrap")]).forEach(el =>{
+    tops[el.id] = [el.scrollTop, el.scrollLeft];
+  });
+  const place = ()=>{
+    Object.keys(tops).forEach(id =>{
+      const el = id === live.id ? clone : clone.querySelector("#" + id);
+      if(el){ el.scrollTop = tops[id][0]; el.scrollLeft = tops[id][1]; }
+    });
+  };
+  place();
+  if(typeof requestAnimationFrame === "function") requestAnimationFrame(place);
+}
+
+/* A pane with nothing to show. */
+function wideNone(name, html, onTap){
+  const host = WIDE.panes[name].querySelector(".wfrozen");
+  const root = host.shadowRoot || (host.attachShadow ? host.attachShadow({ mode:"open" }) : null);
+  const box = document.createElement("div");
+  box.className = "wnone";
+  box.innerHTML = html;
+  if(root){
+    root.innerHTML = "";
+    document.querySelectorAll("style").forEach(st => root.appendChild(st.cloneNode(true)));
+    root.appendChild(box);
+  } else { host.innerHTML = ""; host.appendChild(box); }
+  WIDE.panes[name]._none = onTap || null;
+}
+
+/* Undo belongs to the book you are working in. Opening the other one for a
+   moment to take its picture must not cost you it. */
+function wideKeepUndo(fn){
+  const u = S.undo.slice(), r = S.redo.slice(), lk = S._lastDocKey;
+  try{ fn(); }
+  finally{
+    S.undo.length = 0; u.forEach(x => S.undo.push(x));
+    S.redo.length = 0; r.forEach(x => S.redo.push(x));
+    S._lastDocKey = lk;
+    if(typeof syncUndo === "function") syncUndo();
+  }
+}
+
+/* Take the picture of the side that is not open. */
+function wideRefreshOther(){
+  if(!WIDE.on || WIDE.busy) return;
+  const c = ctxNow(), oc = c === "orig" ? "eng" : "orig";
+  const other = twinOf(S.key);
+  WIDE.panes.orig._none = WIDE.panes.eng._none = WIDE.panes.sb._none = null;
+  if(!other){
+    const p = PASSAGES[S.key] || {};
+    if(oc === "eng"){
+      wideNone("eng", "No English for <b>" + xmlEsc(p.title || "this passage") + " " +
+               xmlEsc(hereChapter() || "") + "</b> yet.<br>Tap here to paste it.",
+               ()=> showLangSheet());
+    } else {
+      wideNone("orig", "This English is not tied to a Greek or Hebrew book,<br>" +
+               "so there is nothing to show beside it.");
+      wideNone("sb", "The Sermon Builder works from the Greek or Hebrew.<br>" +
+               "This English is not tied to one.");
+    }
+    WIDE.sig = wideSig();
+    return;
+  }
+  WIDE.busy = true;
+  const sc = document.getElementById("scroll");
+  const keepTop = sc.scrollTop, keepLeft = sc.scrollLeft, keepView = S.view;
+  try{
+    wideKeepUndo(()=>{
+      switchTwin();
+      if(WIDE.top[oc] !== undefined) sc.scrollTop = WIDE.top[oc];
+      if(oc === "orig"){
+        paintBuilder();
+        wideSnapshot("sb", document.getElementById("builder"));
+      }
+      wideSnapshot(oc, sc);
+      switchTwin();
+    });
+  } finally {
+    sc.scrollTop = keepTop; sc.scrollLeft = keepLeft; S.view = keepView;
+    if(c === "orig") paintBuilder();
+    paintTwinBtn();
+    WIDE.busy = false;
+    WIDE.sig = wideSig();
+  }
+}
+
+/* The passage as it stands, leaving out when it was snapshotted. */
+function wideDocPrint(){
+  const d = docSnapshot();
+  delete d.at;
+  return JSON.stringify(d);
+}
+
+function wideSig(){
+  const p = PASSAGES[S.key] || {};
+  return (p.english ? (p.twin || S.key) : S.key) + "|" + focusRange();
+}
+
+/* A different passage opened while side by side: the other side follows. */
+let wideTimer = null;
+function wideNoticed(){
+  if(!WIDE.on || WIDE.busy) return;
+  clearTimeout(wideTimer);
+  wideTimer = setTimeout(()=>{
+    if(!WIDE.on || WIDE.busy) return;
+    widePaintTags(); wideMeasure();
+    if(wideSig() !== WIDE.sig){ WIDE.undo = {}; wideRefreshOther(); }
+  }, 60);
+}
+
+/* Make a pane live. */
+function wideActivate(name){
+  if(!WIDE.on || WIDE.busy) return;
+  const pane = WIDE.panes[name];
+  if(pane && pane._none){ pane._none(); return; }
+  const want = name === "eng" ? "eng" : "orig";
+  const c = ctxNow();
+  if(want !== c){
+    const sc = document.getElementById("scroll");
+    WIDE.top[c] = sc.scrollTop;
+    /* Each passage keeps its own undo while you work in the other: going
+       across and back is not the end of what you can take back. */
+    const leaving = S.key;
+    WIDE.undo[leaving] = { u:S.undo.slice(), r:S.redo.slice(), doc:wideDocPrint() };
+    /* The side being left becomes the picture, as it is now. */
+    WIDE.busy = true;
+    try{
+      wideSnapshot(c, sc);
+      if(c === "orig") wideSnapshot("sb", document.getElementById("builder"));
+      if(!switchTwin()){ WIDE.busy = false; return; }
+      /* Only if the passage is exactly as it was left: a history that has
+         been overtaken — by a sync, say — would take back the wrong thing. */
+      const kept = WIDE.undo[S.key];
+      if(kept && kept.doc === wideDocPrint()){
+        S.undo.length = 0; kept.u.forEach(x => S.undo.push(x));
+        S.redo.length = 0; kept.r.forEach(x => S.redo.push(x));
+        syncUndo();
+      }
+      widePlaceLive();
+      if(WIDE.top[want] !== undefined){
+        sc.scrollTop = WIDE.top[want];
+        if(typeof requestAnimationFrame === "function")
+          requestAnimationFrame(()=>{ sc.scrollTop = WIDE.top[want]; });
+      }
+    } finally {
+      WIDE.busy = false;
+      WIDE.sig = wideSig();
+    }
+  }
+  S.view = name === "sb" ? "builder" : "exegesis";
+  paintTwinBtn();
+}
+
+/* Slide to a pane and work there. */
+function wideGo(name){
+  wideActivate(name);
+  const p = WIDE.panes[name];
+  if(p && WIDE.track){
+    const left = p.offsetLeft - WIDE.track.offsetLeft;
+    if(WIDE.track.scrollTo) WIDE.track.scrollTo({ left, behavior:"smooth" });
+    else WIDE.track.scrollLeft = left;
+  }
+}
+
+function enterWide(){
+  if(WIDE.on) return;
+  WIDE.on = true;
+  if(!WIDE.track) wideBuildTrack();
+  document.getElementById("body").classList.add("wide");
+  WIDE.top = {};
+  widePlaceLive();
+  S.view = "exegesis";
+  wideRefreshOther();
+  paintTwinBtn();
+}
+
+function leaveWide(){
+  if(!WIDE.on) return;
+  WIDE.on = false;
+  WIDE.undo = {};
+  const body = document.getElementById("body"), vs = document.getElementById("vscroll");
+  const sc = document.getElementById("scroll"), bd = document.getElementById("builder");
+  body.insertBefore(sc, vs);
+  body.insertBefore(bd, sc);
+  body.classList.remove("wide");
+  Object.values(WIDE.panes).forEach(p =>{
+    const h = p.querySelector(".wfrozen");
+    if(h && h.shadowRoot) h.shadowRoot.innerHTML = "";
+  });
+  setView(S.view === "builder" ? "builder" : "exegesis");
+}
+
+function setWide(on){
+  S.wide = !!on;
+  if(S.wide) enterWide(); else leaveWide();
+  saveSoon();
+}
+document.getElementById("wideMode").onchange = e => setWide(e.target.value === "on");
+window.addEventListener("resize", ()=> wideMeasure());
+
+/* The paste sheet for English, from the pane that has none. */
+function showLangSheet(){
+  const p = PASSAGES[S.key] || {};
+  const home = p.english ? (p.twin || "") : S.key;
+  openEngSheet(null, aboutHere(home));
 }
 
 const tabOrigEl = document.getElementById("tabOrig");
@@ -14853,7 +15241,7 @@ document.getElementById("forget").onclick = ()=>{
 
 /* Build stamp — shown next to the name so it is always obvious which version
    is actually running, rather than inferring it from which features appear. */
-const BUILD = "2026-12-03b";
+const BUILD = "2026-12-03c";
 document.getElementById("buildTag").textContent = BUILD;
 
 /* Offline support. Only active when served over http(s); opening the file
@@ -15596,6 +15984,9 @@ async function boot(){
      have settled and the lines have moved. */
   snapToPassage();
   requestAnimationFrame(()=>{ snapToPassage(); requestAnimationFrame(snapToPassage); });
+  /* Side by side, if that is how you left it — once the page is there to
+     take a picture of. */
+  if(S.wide) setTimeout(()=>{ try{ enterWide(); }catch(e){ console.error(e); } }, 0);
 
   setTimeout(()=>{ if(!S.tourSeen && !TOUR.on) runTour(); }, 600);
 }

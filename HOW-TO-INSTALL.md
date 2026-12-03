@@ -490,6 +490,33 @@ Highlighting every occurrence of a word, and counting them, still work — in
 English those are the useful ones — because a word's "lemma" there is simply the
 word itself in lower case with its punctuation off.
 
+## Side by side, on a wide screen
+
+⋯ → **Screen → Layout → Side by side** puts the **Greek** (or Hebrew), the
+**English** and the **Sermon Builder** in a row, and you slide across between
+them — with a trackpad, a swipe, or the tabs, which now take you to each one
+instead of swapping. It is off unless you turn it on, and remembered once you
+do; turning it off puts everything back as it was.
+
+**The one you touch is the one you are working in.** Nous still has one
+passage open at a time, and side by side does not pretend otherwise: the
+Greek with its Sermon Builder is one, the English is the other. The side you
+are not working in is shown exactly as you left it — you can scroll it and
+read it — with a small tag at the top saying *tap to work here*. Tap it and it
+is live; the side you left becomes the picture. The tools, the colours and
+Undo always act on the live side.
+
+- **The Sermon Builder belongs to the Greek**, because the sermon is preached
+  from it. Working in the Builder makes the Greek live; working in the English
+  shows the Builder as it was left.
+- **Each side keeps its own Undo** while you are in the other, so going across
+  to check the English does not cost you what you could take back. (If the
+  passage changed in the meantime — a sync came in — that history is dropped
+  rather than offered, because it would no longer fit.)
+- **Change the passage** on either side and the other follows.
+- **No English pasted** for the chapter? The English pane says so; tap it to
+  paste one.
+
 ## Choosing a passage
 
 **It opens where you left it** — the same book, the same passage, the same

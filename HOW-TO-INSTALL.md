@@ -271,6 +271,19 @@ and rename themselves when you rename them there. **Headings are written in, not
 writes back to that break, because it *is* that break — rename it here and it
 is renamed in the text.
 
+**Each one carries its verses**, beside it: *(vv.5-8)*, *(v.6)*, or
+*(14:2-15:6)* when it runs over a chapter. When the passage itself runs over a
+chapter, every heading names its chapter — *(13:1-10)*, *(13:6)* — so you never
+have to work out which one it means. A heading covers everything under
+it, its subheadings included; a subheading covers its own. They are worked out
+from the text, so they follow your section breaks as you move them, and they
+are not part of the heading's name — renaming it leaves them alone.
+
+**The spine can be widened** for long headings: drag its right-hand edge (the
+short bar halfway down, between the spine and the board). It goes from 220px
+to six-tenths of the screen, and keeps the width you choose. A double tap on
+the edge puts it back.
+
 **＋ a heading of your own** adds one that belongs only to the sermon: an
 introduction that needs two movements, a turn the preaching makes that the text
 does not. It has nothing to be a section break of, so it lives on the board, is

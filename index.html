@@ -222,6 +222,14 @@
   textarea.bslotname{flex:1;min-width:0;font-family:inherit;border:0;background:none;
     resize:none;outline:none;padding:1px 0;overflow:hidden;}
   textarea.bslotname::placeholder{font-weight:400;font-style:italic;color:var(--dim);}
+  .bslotref{flex:0 0 auto;font-size:11.5px;color:var(--muted);padding-top:2px;
+    white-space:nowrap;}
+  /* The edge of the spine: drag it to make room for long headings. */
+  #bSpineGrip{flex:0 0 9px;margin:0 -4px;cursor:col-resize;position:relative;z-index:5;
+    touch-action:none;}
+  #bSpineGrip::after{content:"";position:absolute;top:50%;left:3px;width:3px;height:42px;
+    margin-top:-21px;border-radius:2px;background:var(--rule);transition:background .15s;}
+  #bSpineGrip:hover::after,#bSpineGrip.drag::after{background:var(--accent);}
   /* A heading of the sermon’s own, which no part of the text is under: set
      apart so you can see at a glance which headings came from the passage. */
   textarea.bslotname.mine{font-family:Cardo,Georgia,serif;font-style:italic;
@@ -1133,6 +1141,7 @@
       <div id="bFixed"></div>
       <div id="bSlots"></div>
     </div>
+    <div id="bSpineGrip" title="Drag to widen the sermon panel"></div>
     <div id="bWrap">
       <div id="bTools">
         <button id="bNew" class="bt">＋ a card</button>
@@ -10311,6 +10320,47 @@ function buildOutline(){
   });
 }
 
+/* The verses a Builder heading covers, the way Josh writes them beside a
+   heading: (vv.5-8), (v.6), or (14:2-15:6) when it runs over a chapter.
+   In a passage that itself runs over a chapter, every heading names its
+   chapter — (13:1-10), (13:6) — or "(vv.1-10)" after "(vv.19-21)" would leave
+   you to work out which chapter it meant. */
+function verseTag(from, to, withChapter){
+  if(!from) return "";
+  to = to || from;
+  const [c1, v1] = String(from).split(":"), [c2, v2] = String(to).split(":");
+  if(!v1 || !v2) return "";
+  if(c1 !== c2) return "(" + from + "-" + to + ")";
+  if(withChapter) return v1 === v2 ? "(" + from + ")" : "(" + c1 + ":" + v1 + "-" + v2 + ")";
+  return v1 === v2 ? "(v." + v1 + ")" : "(vv." + v1 + "-" + v2 + ")";
+}
+
+/* Slot key -> its verses, worked out from the same parts the outline export
+   uses, so the Builder and the Word file never disagree. A heading covers
+   everything it governs: its own text and all its subheadings', up to the next
+   heading of its rank or higher. A subheading covers its own. */
+function slotSpans(){
+  const out = {};
+  let outline;
+  try{ outline = buildOutline(); }catch(e){ return out; }
+  /* Does the passage run over a chapter? Then every heading says which. */
+  const chs = new Set();
+  outline.forEach(b =>{ [b.from, b.to].forEach(r =>{ if(r) chs.add(String(r).split(":")[0]); }); });
+  const withChapter = chs.size > 1;
+  outline.forEach((b, i)=>{
+    if(!b.slot) return;
+    let from = b.from, to = b.to;
+    for(let j = i + 1; j < outline.length; j++){
+      const o = outline[j];
+      if(o.numbered && o.lvl <= b.lvl) break;
+      if(!from && o.from) from = o.from;
+      if(o.to) to = o.to;
+    }
+    out[b.slot] = verseTag(from, to, withChapter);
+  });
+  return out;
+}
+
 /* Verses beside the title, in the form a preacher writes them: 2:5–11, or
    1:12–2:4 when the section runs over a chapter boundary. */
 function refSpan(from, to){
@@ -11659,7 +11709,8 @@ function prefsSnapshot(){
     abbr:document.getElementById("mgAbbr").value,
     use:S.glyphUse, hidden:S.glyphHidden,
     tour:!!S.tourSeen, paint:S.paintMode, sw:(S.swatches || []), erase:S.eraseMode,
-    swHide:(S.colourHidden || {})
+    swHide:(S.colourHidden || {}),
+    spw:(S.spineW || 0)
   };
 }
 
@@ -11670,6 +11721,8 @@ function applyPrefs(p){
   S.swatches = Array.isArray(p.sw) ? p.sw : [];
   S.colourHidden = p.swHide || {};
   S.eraseMode = p.erase === "part" ? "part" : "object";
+  S.spineW = +p.spw || 0;
+  applySpineWidth();
   rebuildSwatches();
   if(p.mods){
     document.getElementById("mText").value = p.mods[0] || "NA28-T";
@@ -13596,6 +13649,7 @@ function paintSpine(){
     autoGrow(ta);
   });
 
+  const spans = slotSpans();
   const put = (key, name, extra, field, sl)=>{
     const slot = document.createElement("div");
     slot.className = "bslot" + (extra || "");
@@ -13624,6 +13678,14 @@ function paintSpine(){
         autoGrow(nm); saveSoon();
       };
       row.appendChild(nm);
+      /* Its verses, beside it and not in it: the heading is the section
+         break's own title, and the reference belongs to the Builder. */
+      if(!sl.mine && spans[sl.key]){
+        const ref = document.createElement("span");
+        ref.className = "bslotref";
+        ref.textContent = spans[sl.key];
+        row.appendChild(ref);
+      }
 
       if(sl.mine){
         const up = document.createElement("button");
@@ -14041,6 +14103,59 @@ function pasteIntoBuilder(e){
 }
 document.addEventListener("paste", pasteIntoBuilder);
 
+/* ---- the width of the sermon panel ----
+   Some headings are long, and the panel was a fixed 272px. Its right edge can
+   be dragged — with a finger, the Pencil or a mouse — anywhere from 220px to
+   six-tenths of the Builder, and the width is kept with your settings. A
+   double tap or click on the edge puts it back. */
+const SPINEMIN = 220, SPINEDEF = 272;
+function spineMax(){
+  const b = document.getElementById("builder");
+  const w = (b && b.clientWidth) || window.innerWidth || 1024;
+  return Math.max(SPINEMIN, Math.round(w * 0.6));
+}
+function spineWidth(){
+  return Math.min(Math.max(S.spineW || SPINEDEF, SPINEMIN), spineMax());
+}
+function applySpineWidth(){
+  const el = document.getElementById("bSpine");
+  if(el) el.style.flexBasis = spineWidth() + "px";
+}
+/* Wider or narrower, the headings wrap differently: let them find their height. */
+function regrowSpine(){
+  document.querySelectorAll("#bSpine textarea").forEach(t => autoGrow(t));
+}
+(function wireSpineGrip(){
+  const grip = document.getElementById("bSpineGrip"), spine = document.getElementById("bSpine");
+  if(!grip || !spine) return;
+  let drag = null;
+  grip.addEventListener("pointerdown", e=>{
+    e.preventDefault();
+    drag = { x:e.clientX, w:spine.getBoundingClientRect().width || spineWidth() };
+    grip.classList.add("drag");
+    if(grip.setPointerCapture && e.pointerId !== undefined) try{ grip.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  grip.addEventListener("pointermove", e=>{
+    if(!drag) return;
+    S.spineW = Math.round(Math.min(Math.max(drag.w + (e.clientX - drag.x), SPINEMIN), spineMax()));
+    applySpineWidth();
+    regrowSpine();
+  });
+  const end = ()=>{
+    if(!drag) return;
+    drag = null;
+    grip.classList.remove("drag");
+    regrowSpine();
+    saveSoon();
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+  grip.addEventListener("dblclick", ()=>{
+    S.spineW = 0; applySpineWidth(); regrowSpine(); saveSoon();
+  });
+  window.addEventListener("resize", applySpineWidth);
+})();
+
 /* Somewhere to put a new card that is not on top of an old one. */
 function freeSpot(){
   const taken = looseCards().map(c => ({ x:c.x || 0, y:c.y || 0 }));
@@ -14288,6 +14403,12 @@ function paintBuilder(){
   paintTray();
   bRedraw();
   bSync();
+  /* The headings and the fixed fields size themselves to their text as they
+     are made — before they are on the page, when there is nothing to measure,
+     so a long heading was cut off after a line and a half. Measured again now
+     they are in place, and once more when the fonts have settled. */
+  regrowSpine();
+  if(typeof requestAnimationFrame === "function") requestAnimationFrame(regrowSpine);
 }
 
 /* ---- the two tabs ---- */
@@ -14664,7 +14785,7 @@ document.getElementById("forget").onclick = ()=>{
 
 /* Build stamp — shown next to the name so it is always obvious which version
    is actually running, rather than inferring it from which features appear. */
-const BUILD = "2026-12-02a";
+const BUILD = "2026-12-03a";
 document.getElementById("buildTag").textContent = BUILD;
 
 /* Offline support. Only active when served over http(s); opening the file

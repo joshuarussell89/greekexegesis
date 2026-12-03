@@ -222,8 +222,14 @@
   textarea.bslotname{flex:1;min-width:0;font-family:inherit;border:0;background:none;
     resize:none;outline:none;padding:1px 0;overflow:hidden;}
   textarea.bslotname::placeholder{font-weight:400;font-style:italic;color:var(--dim);}
-  .bslotref{flex:0 0 auto;font-size:11.5px;color:var(--muted);padding-top:2px;
-    white-space:nowrap;}
+  .bslotref{flex:0 0 auto;font-size:11.5px;color:var(--muted);padding:2px 3px 1px;
+    white-space:nowrap;font-family:inherit;border:1px solid transparent;border-radius:5px;
+    background:none;outline:none;text-align:right;min-width:0;}
+  .bslotref:hover{border-color:var(--rule);}
+  .bslotref:focus{border-color:var(--accent);color:var(--ink);background:#fff;}
+  .bslotref::placeholder{color:var(--dim);font-style:italic;}
+  /* typed in by you, rather than worked out */
+  .bslotref.own{color:var(--ink);}
   /* The edge of the spine: drag it to make room for long headings. */
   #bSpineGrip{flex:0 0 9px;margin:0 -4px;cursor:col-resize;position:relative;z-index:5;
     touch-action:none;}
@@ -10313,6 +10319,7 @@ function buildOutline(){
       lvl: b.sec ? (b.sec.lvl || 1) : 1,
       count: b.words.length,
       from: refs[0] || "", to: refs[refs.length-1] || "",
+      fw: b.words[0] || null, lw: b.words[b.words.length - 1] || null,
       greek: b.words.map(w => w.surface).join(" "),
       band: bandOf(b.lines, b.sec),
       notes
@@ -10325,14 +10332,50 @@ function buildOutline(){
    In a passage that itself runs over a chapter, every heading names its
    chapter — (13:1-10), (13:6) — or "(vv.1-10)" after "(vv.19-21)" would leave
    you to work out which chapter it meant. */
-function verseTag(from, to, withChapter){
+/* fl and tl are the letters for a part that starts or ends partway through
+   a verse: (vv.14-16a), then (vv.16b-22). Only where the break really falls
+   inside a verse; a part that begins or ends with the verse takes none. */
+function verseTag(from, to, withChapter, fl, tl){
   if(!from) return "";
-  to = to || from;
+  to = to || from; fl = fl || ""; tl = tl || "";
   const [c1, v1] = String(from).split(":"), [c2, v2] = String(to).split(":");
   if(!v1 || !v2) return "";
-  if(c1 !== c2) return "(" + from + "-" + to + ")";
-  if(withChapter) return v1 === v2 ? "(" + from + ")" : "(" + c1 + ":" + v1 + "-" + v2 + ")";
-  return v1 === v2 ? "(v." + v1 + ")" : "(vv." + v1 + "-" + v2 + ")";
+  if(c1 !== c2) return "(" + c1 + ":" + v1 + fl + "-" + c2 + ":" + v2 + tl + ")";
+  const pre = withChapter ? c1 + ":" : "";
+  if(v1 === v2){
+    /* Within one verse: its own part (16b), from its start (16a), or a run
+       of parts (16b-c). */
+    const one = fl && tl && fl !== tl ? fl + "-" + tl : (fl || tl);
+    return withChapter ? "(" + pre + v1 + one + ")" : "(v." + v1 + one + ")";
+  }
+  return withChapter ? "(" + pre + v1 + fl + "-" + v2 + tl + ")"
+                     : "(vv." + v1 + fl + "-" + v2 + tl + ")";
+}
+
+/* The parts a verse has been cut into on this page: verse -> the ids of the
+   words a section break falls before inside it (not on its first word). */
+function verseCuts(){
+  const first = {}, last = {}, cuts = {};
+  S.words.forEach(w =>{
+    if(!(w.verse in first) || w.id < first[w.verse]) first[w.verse] = w.id;
+    if(!(w.verse in last)  || w.id > last[w.verse])  last[w.verse]  = w.id;
+  });
+  S.sections.forEach(sec =>{
+    const w = S.byUid[sec.beforeWord];
+    if(!w || w.id === first[w.verse]) return;
+    (cuts[w.verse] = cuts[w.verse] || new Set()).add(w.id);
+  });
+  /* Which part of its verse a word is in: a, b, c... */
+  const part = w =>{
+    const c = cuts[w.verse];
+    if(!c) return "";
+    let n = 0; c.forEach(id =>{ if(id <= w.id) n++; });
+    return String.fromCharCode(97 + n);
+  };
+  return {
+    start: w => (!w || w.id === first[w.verse]) ? "" : part(w),
+    end:   w => (!w || w.id === last[w.verse])  ? "" : part(w)
+  };
 }
 
 /* Slot key -> its verses, worked out from the same parts the outline export
@@ -10347,16 +10390,17 @@ function slotSpans(){
   const chs = new Set();
   outline.forEach(b =>{ [b.from, b.to].forEach(r =>{ if(r) chs.add(String(r).split(":")[0]); }); });
   const withChapter = chs.size > 1;
+  const vc = verseCuts();
   outline.forEach((b, i)=>{
     if(!b.slot) return;
-    let from = b.from, to = b.to;
+    let from = b.from, to = b.to, fw = b.fw, lw = b.lw;
     for(let j = i + 1; j < outline.length; j++){
       const o = outline[j];
       if(o.numbered && o.lvl <= b.lvl) break;
-      if(!from && o.from) from = o.from;
-      if(o.to) to = o.to;
+      if(!from && o.from){ from = o.from; fw = o.fw; }
+      if(o.to){ to = o.to; lw = o.lw; }
     }
-    out[b.slot] = verseTag(from, to, withChapter);
+    out[b.slot] = verseTag(from, to, withChapter, vc.start(fw), vc.end(lw));
   });
   return out;
 }
@@ -11541,8 +11585,9 @@ function docSnapshot(){
        after the first twenty moved when twenty more were added. A section
        with hx is found by its colour; one without was saved before, when
        mixes were numbered from 20. */
-    sections:S.sections.map(s => ({ w:s.beforeWord, t:s.title, ci:s.ci, l:s.lvl || 1,
-                                    hx:(COLORS[s.ci] || COLORS[12]).hue })),
+    sections:S.sections.map(s => Object.assign({ w:s.beforeWord, t:s.title, ci:s.ci, l:s.lvl || 1,
+                                    hx:(COLORS[s.ci] || COLORS[12]).hue },
+                                    s.vr ? { vr:s.vr } : {})),
     summaries: Object.assign({}, S.summaries),
     /* The Builder travels with the book, so it syncs, merges, undoes and goes
        in the bin exactly as the ink does — nothing here needed its own
@@ -11562,8 +11607,9 @@ function docSnapshot(){
                          Math.round((q.p == null ? .5 : q.p) * 100) / 100]) })),
     fixes: Object.assign({}, S.fixes),
     seeded: Object.assign({}, S.seeded),
-    heads: (S.heads || []).map(h => ({ id:h.id, t:h.t || "",
-                                       after:h.after || "", r:h.r || "all" })),
+    heads: (S.heads || []).map(h => Object.assign({ id:h.id, t:h.t || "",
+                                       after:h.after || "", r:h.r || "all" },
+                                       h.vr ? { vr:h.vr } : {})),
     aims: Object.assign({}, S.aims),
     intros: Object.assign({}, S.intros),
     concls: Object.assign({}, S.concls),
@@ -11611,7 +11657,8 @@ function applyDoc(d, p){
   S.strokes.forEach(st => { if(st.mode === "curve") st.mode = "line"; });
   S.conns = ((d && d.conns) || []).map(([a,b,c]) => ({ a, b, color:c || CONNINK }));
   S.sections = ((d && d.sections) || [])
-    .map((s,i) => ({ id:i+1, beforeWord:s.w, title:s.t || "", ci:secColour(s), lvl:s.l || 1 }));
+    .map((s,i) => Object.assign({ id:i+1, beforeWord:s.w, title:s.t || "", ci:secColour(s), lvl:s.l || 1 },
+                                s.vr ? { vr:s.vr } : {}));
   S.secSeq = S.sections.length;
   S.lemHi = Object.assign({}, (d && d.lem) || {});
   S.notes = Object.assign({}, (d && d.notes) || {});
@@ -11638,8 +11685,9 @@ function applyDoc(d, p){
   })).filter(x => x.pts.length >= 2);
   S.fixes = Object.assign({}, (d && d.fixes) || {});
   S.seeded = Object.assign({}, (d && d.seeded) || {});
-  S.heads = ((d && d.heads) || []).map(h => ({ id:h.id || newHeadId(), t:h.t || "",
-                                               after:h.after || "", r:h.r || "all" }));
+  S.heads = ((d && d.heads) || []).map(h => Object.assign({ id:h.id || newHeadId(), t:h.t || "",
+                                               after:h.after || "", r:h.r || "all" },
+                                               h.vr ? { vr:h.vr } : {}));
   S.aims   = Object.assign({}, (d && d.aims) || {});
   S.intros = Object.assign({}, (d && d.intros) || {});
   S.concls = Object.assign({}, (d && d.concls) || {});
@@ -13679,11 +13727,31 @@ function paintSpine(){
       };
       row.appendChild(nm);
       /* Its verses, beside it and not in it: the heading is the section
-         break's own title, and the reference belongs to the Builder. */
-      if(!sl.mine && spans[sl.key]){
-        const ref = document.createElement("span");
-        ref.className = "bslotref";
-        ref.textContent = spans[sl.key];
+         break's own title, and the reference belongs to the Builder. Worked
+         out from the text, and yours to correct: what you type is kept with
+         the heading (and synced); clear it and the worked-out verses come
+         back. A heading of the sermon's own has no text to work from, so its
+         verses are only ever what you type. */
+      {
+        const owner = sl.mine ? sl.head : sl.sec;
+        const auto = sl.mine ? "" : (spans[sl.key] || "");
+        const ref = document.createElement("input");
+        ref.type = "text";
+        ref.className = "bslotref" + (owner.vr ? " own" : "");
+        ref.value = owner.vr || auto;
+        ref.placeholder = auto || "verses";
+        ref.title = "The verses this heading covers. Type to correct them; clear to have them worked out again.";
+        ref.setAttribute("aria-label", "Verses");
+        const fit = ()=>{ ref.size = Math.max(4, (ref.value || ref.placeholder || "").length); };
+        fit();
+        ref.oninput = ()=>{
+          const v = ref.value.trim();
+          if(!v || v === auto) delete owner.vr; else owner.vr = v;
+          ref.classList.toggle("own", !!owner.vr);
+          fit(); saveSoon();
+        };
+        ref.onblur = ()=>{ if(!ref.value.trim()){ ref.value = auto; fit(); } };
+        ref.onclick = e => e.stopPropagation();
         row.appendChild(ref);
       }
 
@@ -14785,7 +14853,7 @@ document.getElementById("forget").onclick = ()=>{
 
 /* Build stamp — shown next to the name so it is always obvious which version
    is actually running, rather than inferring it from which features appear. */
-const BUILD = "2026-12-03a";
+const BUILD = "2026-12-03b";
 document.getElementById("buildTag").textContent = BUILD;
 
 /* Offline support. Only active when served over http(s); opening the file

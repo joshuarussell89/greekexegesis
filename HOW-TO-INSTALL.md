@@ -274,10 +274,18 @@ is renamed in the text.
 **Each one carries its verses**, beside it: *(vv.5-8)*, *(v.6)*, or
 *(14:2-15:6)* when it runs over a chapter. When the passage itself runs over a
 chapter, every heading names its chapter — *(13:1-10)*, *(13:6)* — so you never
-have to work out which one it means. A heading covers everything under
+have to work out which one it means. Where a break falls partway through a
+verse, the halves are lettered: *(vv.14-16a)* and then *(vv.16b-22)*; a verse
+cut twice has an *a*, *b* and *c*. A heading covers everything under
 it, its subheadings included; a subheading covers its own. They are worked out
 from the text, so they follow your section breaks as you move them, and they
 are not part of the heading's name — renaming it leaves them alone.
+
+**They can be corrected.** Tap the verses and type: what you type is kept with
+that heading, synced with the rest of your work, and shown a shade darker so
+you can tell it from the worked-out ones. Clear it and the worked-out verses
+come back. A heading of the sermon's own starts with none, and you can give it
+some the same way.
 
 **The spine can be widened** for long headings: drag its right-hand edge (the
 short bar halfway down, between the spine and the board). It goes from 220px

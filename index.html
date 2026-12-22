@@ -12540,6 +12540,8 @@ function engTake(key, raw){
     delete PASSAGES[key];
   }
   refreshBookMenu();
+  /* Side by side may be showing "none yet" for the text that just came in. */
+  if(typeof wideNoticed === "function") wideNoticed();
   if(S.key !== key) return;
   if(raw){ build(S.key); layout(); return; }
   /* It was on the page: stand somewhere that still exists. */
@@ -14714,7 +14716,9 @@ function wideNone(name, html, onTap){
   const root = host.shadowRoot || (host.attachShadow ? host.attachShadow({ mode:"open" }) : null);
   const box = document.createElement("div");
   box.className = "wnone";
-  box.innerHTML = html;
+  /* One block inside: the box centres it, and a flex box would otherwise pull
+     the bold name and the words around it apart into separate columns. */
+  box.innerHTML = "<div>" + html + "</div>";
   if(root){
     root.innerHTML = "";
     document.querySelectorAll("style").forEach(st => root.appendChild(st.cloneNode(true)));
@@ -14789,7 +14793,10 @@ function wideDocPrint(){
 
 function wideSig(){
   const p = PASSAGES[S.key] || {};
-  return (p.english ? (p.twin || S.key) : S.key) + "|" + focusRange();
+  /* Whether the other side exists is part of it: paste the English, or have it
+     arrive from another device, and the pane that said "none" must find out. */
+  return (p.english ? (p.twin || S.key) : S.key) + "|" + focusRange() +
+         "|" + (twinOf(S.key) ? "+" : "-");
 }
 
 /* A different passage opened while side by side: the other side follows. */
@@ -14816,7 +14823,12 @@ function wideNoticed(){
 function wideActivate(name){
   if(!WIDE.on || WIDE.busy) return;
   const pane = WIDE.panes[name];
-  if(pane && pane._none){ pane._none(); return; }
+  if(pane && pane._none){
+    /* "None yet" may be old news: the text has been pasted or synced since the
+       note was put up. Look again before asking for it. */
+    if(name !== "sb" && twinOf(S.key)){ pane._none = null; WIDE.undo = {}; wideRefreshOther(); }
+    if(pane._none){ pane._none(); return; }
+  }
   const want = name === "eng" ? "eng" : "orig";
   const c = ctxNow();
   if(want !== c){
@@ -15248,7 +15260,7 @@ document.getElementById("forget").onclick = ()=>{
 
 /* Build stamp — shown next to the name so it is always obvious which version
    is actually running, rather than inferring it from which features appear. */
-const BUILD = "2026-12-03d";
+const BUILD = "2026-12-23a";
 document.getElementById("buildTag").textContent = BUILD;
 
 /* Offline support. Only active when served over http(s); opening the file

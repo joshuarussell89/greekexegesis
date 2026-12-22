@@ -515,7 +515,10 @@ Undo always act on the live side.
   rather than offered, because it would no longer fit.)
 - **Change the passage** on either side and the other follows.
 - **No English pasted** for the chapter? The English pane says so; tap it to
-  paste one.
+  paste one. Once it is pasted, or arrives from your other device, the pane
+  shows it. (Before 2026-12-23a the "none yet" note stayed behind after
+  pasting, so tapping the English pane kept asking you to paste a text that was
+  already there.)
 
 ## Choosing a passage
 

@@ -13153,10 +13153,18 @@ function spineSlots(){
     .sort((a, b) => a.w.id - b.w.id);
 
   const out = [];
+  const placed = new Set();
+  /* A heading of your own may follow a section break, or another heading of
+     your own: a second one added goes after the first. So each one placed
+     brings in whatever follows it. */
   const addMine = after =>{
-    myHeads().filter(h => (h.after || "") === after)
-      .forEach(h => out.push({ key:"h:" + h.id, name:(h.t || "").trim() || "(untitled)",
-                               num:null, lvl:1, head:h, mine:true }));
+    myHeads().filter(h => (h.after || "") === after && !placed.has(h.id))
+      .forEach(h =>{
+        placed.add(h.id);
+        out.push({ key:"h:" + h.id, name:(h.t || "").trim() || "(untitled)",
+                   num:null, lvl:1, head:h, mine:true });
+        addMine("h:" + h.id);
+      });
   };
 
   addMine("");                     // any that come before the first one
@@ -13166,6 +13174,15 @@ function spineSlots(){
     out.push({ key, name:(sec.title || "").trim() || "(untitled)",
                num:null, lvl, sec });
     addMine(key);
+  });
+  /* One whose place has gone (the break it followed was taken out) is not
+     lost: it goes at the end, where you can move it. */
+  myHeads().filter(h => !placed.has(h.id)).forEach(h =>{
+    if(placed.has(h.id)) return;    // brought in already, following another
+    placed.add(h.id);
+    out.push({ key:"h:" + h.id, name:(h.t || "").trim() || "(untitled)",
+               num:null, lvl:1, head:h, mine:true });
+    addMine("h:" + h.id);
   });
 
   /* Numbered after they are all in place, so a heading of your own is counted
@@ -15260,7 +15277,7 @@ document.getElementById("forget").onclick = ()=>{
 
 /* Build stamp — shown next to the name so it is always obvious which version
    is actually running, rather than inferring it from which features appear. */
-const BUILD = "2026-12-23a";
+const BUILD = "2026-12-23b";
 document.getElementById("buildTag").textContent = BUILD;
 
 /* Offline support. Only active when served over http(s); opening the file

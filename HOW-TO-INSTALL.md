@@ -299,7 +299,10 @@ set in italic in a different colour so you can see at a glance which headings
 came from the passage, and moves up and down the spine with the arrows beside
 it. It is numbered with the rest, because it is a heading like any other, and
 it goes into the Word document in its place. Remove it and anything attached
-comes back to the board.
+comes back to the board. Add as many as you like: each new one goes at the
+end of the spine, and you move it from there. (Before 2026-12-23b a second one
+was made but never shown when the last thing on the spine was already a
+heading of your own; those now appear, and you can remove any you don’t want.)
 
 **A board you open for the first time is not quite empty.** Two cards are
 waiting — *Big image / illustration* and *Key verse(s)* — the things asked for

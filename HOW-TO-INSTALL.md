@@ -493,6 +493,14 @@ Highlighting every occurrence of a word, and counting them, still work — in
 English those are the useful ones — because a word's "lemma" there is simply the
 word itself in lower case with its punctuation off.
 
+**English pasted before English could be tied** (before late 2026) is put right
+the first time 2026-12-23c opens it: a text named like a New Testament passage
+("Mark 7:1-13") is tied to that book, and a heading line the paste had taken
+for a verse ("Mark" as 1:1) is dropped. Your marks, ink and notes on it stay
+where they were. An old copy of verses that another English text is already
+tied to is left untied, so it can never stand in front of the one you work in;
+remove it if you don't need it.
+
 ## Side by side, on a wide screen
 
 ⋯ → **Screen → Layout → Side by side** puts the **Greek** (or Hebrew), the

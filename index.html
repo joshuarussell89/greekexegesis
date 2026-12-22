@@ -2563,6 +2563,43 @@ function addEnglishPassage(name, startRef, text, twin, keepKey){
 }
 
 /* Read back on the next launch. */
+/* English pasted before 2026-11 was kept without a tie to its Greek book, and
+   the paste then read a heading line ("Mark", "Luke") as a verse of its own,
+   numbered 1:1. Put both right, once, in place: the tie from the name, and the
+   stray heading word dropped. Its key and its time are left as they were, so
+   the work done on it stays with it and sync sees nothing to send. Anything
+   whose name is not a New Testament passage — a hymn, a creed — is left alone,
+   and so is one whose verses another English, already tied to that book,
+   covers: tied, the old copy could stand in front of the one you work in. */
+function tidyOldEnglish(file, all){
+  try{
+    const d = JSON.parse(file.raw);
+    if(!d || !Array.isArray(d.verses) || d.twin || d.key) return false;
+    const ref = splitRef(String(d.name || "").replace(/\s*\(.*\)\s*$/, ""));
+    if(!ref || !/\d/.test(ref.nums)) return false;
+    const b = BOOKS.find(x => x.ids.includes(ref.book) || normBook(x.name) === ref.book);
+    if(!b) return false;
+    const first = d.verses[0], rest = d.verses.slice(1);
+    if(first && rest.length && first[1].length === 1 &&
+       normBook(first[1][0][0]).replace(/[^a-z0-9]/g, "") === normBook(b.name) &&
+       (rest.some(v => v[0] === first[0]) ||
+        !rest.some(v => v[0].split(":")[0] === first[0].split(":")[0]))){
+      d.verses = rest;
+    }
+    const twin = "nt:" + b.ids[0], mine = new Set(d.verses.map(v => v[0]));
+    if((all || []).some(f =>{
+      if(f === file || !/\.english$/.test(f.name)) return false;
+      try{ const o = JSON.parse(f.raw);
+           return o.twin === twin && (o.verses || []).some(v => mine.has(v[0])); }
+      catch(e){ return false; }
+    })) return false;
+    d.key = "en:" + engSlug(d.name);
+    d.twin = twin;
+    file.raw = JSON.stringify(d);
+    return true;
+  }catch(e){ return false; }
+}
+
 function registerEnglish(file){
   try{
     const d = JSON.parse(file.raw);
@@ -12533,6 +12570,7 @@ function engTake(key, raw){
                                                     engKeyOf(f) !== key);
   if(raw){
     const file = { name:key + ".english", raw };
+    tidyOldEnglish(file, S.corpusFiles);
     S.corpusFiles.push(file);
     registerEnglish(file);
     if(S.engGone) delete S.engGone[key];
@@ -12917,12 +12955,14 @@ async function loadSaved(){
     S.engGone = (corpus && corpus.gone) || {};
     if(corpus && Array.isArray(corpus.files) && corpus.files.length){
       S.corpusFiles = corpus.files;
+      let tidied = 0;
       corpus.files.forEach(f=>{
         if(/\.hb$/.test(f.name)){ registerHebrew(f); return; }
-        if(/\.english$/.test(f.name)){ registerEnglish(f); return; }
+        if(/\.english$/.test(f.name)){ if(tidyOldEnglish(f, corpus.files)) tidied++; registerEnglish(f); return; }
         if(/\.import$/.test(f.name)){ registerImported(f); return; }
         registerBook(f);
       });
+      if(tidied) setTimeout(()=> saveCorpus(), 0);
       const books = refreshBookMenu();
       const total = books.reduce((n,p)=>n+p.words, 0);
       document.getElementById("mgStatus").textContent =
@@ -15277,7 +15317,7 @@ document.getElementById("forget").onclick = ()=>{
 
 /* Build stamp — shown next to the name so it is always obvious which version
    is actually running, rather than inferring it from which features appear. */
-const BUILD = "2026-12-23b";
+const BUILD = "2026-12-23c";
 document.getElementById("buildTag").textContent = BUILD;
 
 /* Offline support. Only active when served over http(s); opening the file
